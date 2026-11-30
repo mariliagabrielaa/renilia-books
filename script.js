@@ -50,11 +50,6 @@ let V='home',q='',gf='',gid=null,tab='todas',mode='in',sw=false;
 const me=()=>S.users.find(x=>x.u===S.cur),bk=id=>S.books.find(b=>b.id==id),rd=(b,u=S.cur)=>S.reads.find(x=>x.b==b&&x.u===u);
 const st=n=>'★'.repeat(n)+'☆'.repeat(5-n),isA=()=>me()?.role==='a';
 const avg=b=>{const r=S.reads.filter(x=>x.b==b&&x.r);return r.length?(r.reduce((s,x)=>s+x.r,0)/r.length).toFixed(1)+' ★ ('+r.length+')':'sem avaliações'};
-/* rk(g): devolve o id do livro mais bem avaliado do gênero g (desempate: mais avaliações).
-   Se ninguém avaliou ainda, usa o destaque que já estava escolhido. */
-const rk=g=>{let best=null,bm=0,bn=0;S.books.filter(b=>b.g===g).forEach(b=>{const r=S.reads.filter(x=>x.b==b.id&&x.r),n=r.length,m=n?r.reduce((s,x)=>s+x.r,0)/n:0;if(m>bm||(m===bm&&m>0&&n>bn)){best=b.id;bm=m;bn=n}});return best||S.feat[g]||(S.books.find(b=>b.g===g)||{}).id};
-/* dest(): destaque de cada gênero. Automático (mais bem avaliadas) a menos que o admin desligue (S.auto===0) */
-const dest=()=>{const o={};G.forEach(g=>{o[g]=S.auto===0?S.feat[g]:rk(g)});return o};
 
 /* toast(msg): mostra um aviso rápido na parte de baixo da tela */
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
@@ -82,7 +77,8 @@ function auth(){const s=mode==='up';return `<div class="card auth"><h1>${s?'Cria
 </div>`}
 
 /* home(): leitura em destaque por gênero e opiniões da comunidade (RF24, RF16) */
-function home(){const d=S.until.split('-').reverse().join('/'),au=S.auto!==0;return `<section class="hero"><h1>Leitura em destaque</h1><p>${au?'Em cada gênero, a obra mais bem avaliada pela comunidade ganha destaque.':'Uma obra por gênero é escolhida para lermos juntos. Destaques valem até <b>'+d+'</b>.'} Registre sua leitura, avalie e compartilhe sua opinião.</p></section>
+function home(){const d=S.until.split('-').reverse().join('/');return `<section class="hero"><h1>Leitura em destaque</h1><p>A cada período, uma obra por gênero é escolhida para lermos juntos. Destaques valem até <b>${d}</b>. Registre sua leitura, avalie e compartilhe sua opinião.</p></section>
+${carrossel()}
 <h2 style="margin-top:1.5rem">O que a comunidade anda lendo</h2>${S.reads.filter(x=>x.op&&x.u!==S.cur&&S.users.find(u=>u.u===x.u)?.pub).slice(-4).reverse().map(x=>`<div class="card"><b>@${esc(x.u)}</b> sobre <a href="#" data-a="book" data-i="${x.b}">${esc(bk(x.b)?.t)}</a> <span class="st">${st(x.r)}</span><p>${esc(x.op)}</p></div>`).join('')||'<p class="muted">Ainda não há opiniões públicas.</p>'}`}
 
 /* lib(): biblioteca com busca e filtro por gênero (RF05 a RF07); grid() preenche a lista de livros */
@@ -107,14 +103,14 @@ function perfil(){const m=me();return `<h1>Meu perfil</h1><div class="two"><div 
 <div class="card"><h2>Excluir conta</h2><p>O perfil e seus dados serão apagados definitivamente.</p><button class="d" data-a="del">Solicitar exclusão</button></div>`}
 
 /* adm(): painel do administrador – destaques, cadastro, edição e remoção de obras (RF29 a RF32) */
-function adm(){const au=S.auto!==0,df=dest(),g=G.map(x=>`<label for="f${x}">${x}</label><select id="f${x}" data-a="feat" data-i="${x}" ${au?'disabled':''}>${S.books.filter(b=>b.g===x).map(b=>`<option value="${b.id}" ${df[x]==b.id?'selected':''}>${esc(b.t)}</option>`).join('')}</select>`).join('');
-return `<h1>Administração</h1><div class="two"><div class="card"><h2>Obras em destaque</h2><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" style="width:auto" data-a="auto" ${au?'checked':''}> Destacar automaticamente as mais bem avaliadas de cada gênero</label>${g}<label for="un">Destaque válido até</label><input type="date" id="un" value="${S.until}" data-a="until" ${au?'disabled':''}></div><div id="bf">${bform()}</div></div><h2>Obras cadastradas</h2>${S.books.map(b=>`<div class="card row"><b style="flex:1">${esc(b.t)} <span class="tag">${b.g}</span></b><button data-a="eb" data-i="${b.id}">Editar</button><button class="d" data-a="rb" data-i="${b.id}">Remover</button></div>`).join('')}`}
+function adm(){const g=G.map(x=>`<label for="f${x}">${x}</label><select id="f${x}" data-a="feat" data-i="${x}">${S.books.filter(b=>b.g===x).map(b=>`<option value="${b.id}" ${S.feat[x]==b.id?'selected':''}>${esc(b.t)}</option>`).join('')}</select>`).join('');
+return `<h1>Administração</h1><div class="two"><div class="card"><h2>Obras em destaque</h2>${g}<label for="un">Destaque válido até</label><input type="date" id="un" value="${S.until}" data-a="until"></div><div id="bf">${bform()}</div></div><h2>Obras cadastradas</h2>${S.books.map(b=>`<div class="card row"><b style="flex:1">${esc(b.t)} <span class="tag">${b.g}</span></b><button data-a="eb" data-i="${b.id}">Editar</button><button class="d" data-a="rb" data-i="${b.id}">Remover</button></div>`).join('')}`}
 
 /* bform(livro): formulário de cadastro/edição de obra (inclui campo de licença legal) */
 function bform(b={}){return `<form data-f="bk" class="card"><h2>${b.id?'Editar obra':'Cadastrar obra'}</h2><input type="hidden" name="id" value="${b.id||''}"><label>Título</label><input name="t" required value="${esc(b.t)}"><label>Autor</label><input name="a" required value="${esc(b.a)}"><label>Gênero</label><select name="g">${G.map(x=>`<option ${b.g===x?'selected':''}>${x}</option>`).join('')}</select><label>Ano</label><input name="y" type="number" value="${b.y||''}"><label>Sinopse</label><textarea name="d" rows="3">${esc(b.d)}</textarea><label>PDF da obra (caminho ou link)</label><input name="p" placeholder="pdfs/livro.pdf" value="${esc(b.p||'')}"><label>Capa (caminho da imagem)</label><input name="cv" placeholder="capas/livro.jpg" value="${esc(b.cv||'')}"><label>Licença/origem legal</label><input name="l" required placeholder="Ex.: domínio público" value="${esc(b.l||'')}"><button class="p" style="margin-top:.6rem">Salvar</button></form>`}
 
 /* book(id): janela do livro – ler, marcar lendo/lida, favoritar, nota, opinião e avaliações de outros (RF08, RF10 a RF17, RF25, RF26) */
-function book(id){const b=bk(id),r=rd(id)||{},fe=Object.values(dest()).includes(b.id),o=S.reads.filter(x=>x.b==id&&x.op&&x.u!==S.cur);
+function book(id){const b=bk(id),r=rd(id)||{},fe=Object.values(S.feat).includes(b.id),o=S.reads.filter(x=>x.b==id&&x.op&&x.u!==S.cur);
 dlg(`<div class="row" style="align-items:flex-start"><div style="width:120px">${cover(b)}</div><div style="flex:1;min-width:200px"><h2>${esc(b.t)}</h2><p class="muted">${esc(b.a)} · ${b.y||''} · ${b.g} ${fe?'<span class="tag">★ Em destaque</span>':''}</p><p>${esc(b.d)}</p><p class="muted">Avaliação geral: ${avg(id)}${b.l?'<br>Licença: '+esc(b.l):'<br>Licença: domínio público'}</p></div></div>
 <div class="row" style="margin:.6rem 0"><button class="p" data-a="read" data-i="${id}">${ic('book')} Ler</button><button data-a="s" data-i="${id}" data-v="lendo" class="${r.st==='lendo'?'on':''}">Lendo</button><button data-a="s" data-i="${id}" data-v="lida" class="${r.st==='lida'?'on':''}">Lida</button><button data-a="fav" data-i="${id}" aria-pressed="${!!r.fav}" class="${r.fav?'on':''}">${ic('heart',18,r.fav)} Favorita</button></div>
 <div class="st" role="group" aria-label="Sua nota">${[1,2,3,4,5].map(n=>`<button data-a="rate" data-i="${id}" data-v="${n}" aria-label="${n} estrela(s)">${n<=(r.r||0)?'★':'☆'}</button>`).join('')}</div>
@@ -146,8 +142,7 @@ fz:()=>{const r=$('#rt');r.style.fontSize=(parseFloat(getComputedStyle(r).fontSi
 s:()=>{setRd(i,{st:v});toast('Leitura registrada: '+v);re()},fav:()=>{setRd(i,{fav:rd(i)?.fav?0:1});re()},rate:()=>{setRd(i,{r:+v});re()},
 delr:()=>{setRd(i,{r:0,op:''});toast('Avaliação removida');re()},
 pub:()=>{me().pub=t.checked?1:0;save();toast(t.checked?'Perfil público':'Perfil privado')},
-auto:()=>{if(!t.checked)Object.assign(S.feat,dest());S.auto=t.checked?1:0;save();R()},
-feat:()=>{S.feat[i]=+t.value;save();toast('Destaque atualizado')},
+feat:()=>{S.feat[i]=+t.value;save();toast('Destaque atualizado')},until:()=>{S.until=t.value;save()},
 eb:()=>{$('#bf').innerHTML=bform(bk(i));$('#bf').scrollIntoView()},
 rb:()=>ask('Remover esta obra da plataforma?',()=>{S.books=S.books.filter(b=>b.id!=i);S.reads=S.reads.filter(x=>x.b!=i);G.forEach(g=>{if(S.feat[g]==i)S.feat[g]=(S.books.find(b=>b.g===g)||{}).id});save();R()}),
 del:()=>ask('Excluir sua conta definitivamente? Não há como desfazer.',()=>{const u=S.cur;S.users=S.users.filter(x=>x.u!==u);S.reads=S.reads.filter(x=>x.u!==u);S.groups.forEach(g=>g.mem=g.mem.filter(x=>x!==u));S.cur=null;save();R();toast('Conta excluída')})}[a]||(()=>{}))()});
@@ -178,11 +173,10 @@ try{const t=localStorage.getItem('renilia_tema');if(t)document.documentElement.d
 
 /* Banner rotativo: carrossel() monta o HTML; irSlide() troca de slide; autoCar() passa sozinho a cada 5 s */
 let cs=0,ct;
-function carrossel(){const L=G.map(g=>bk(dest()[g])).filter(Boolean);if(!L.length)return'';
-return `<section class="car" aria-label="Obras em destaque">${L.map((b,n)=>`<div class="sl${n?'':' on'}"><div class="cv">${cover(b)}</div><div><span class="tag">${b.g} · destaque</span><h2>${esc(b.t)}</h2><p class="muted">${esc(b.a)} · ${avg(b.id)}</p><p>${esc(b.d)}</p><button class="p" data-a="book" data-i="${b.id}">Ver obra</button></div></div>`).join('')}<button class="pv" data-a="slide" data-i="-1" aria-label="Destaque anterior">‹</button><button class="nx" data-a="slide" data-i="1" aria-label="Próximo destaque">›</button><div class="dots">${L.map((b,n)=>`<button data-a="goto" data-i="${n}" class="${n?'':'on'}" aria-label="Destaque ${n+1}"></button>`).join('')}</div></section>`}
+function carrossel(){const L=G.map(g=>bk(S.feat[g])).filter(Boolean);if(!L.length)return'';
+return `<section class="car" aria-label="Obras em destaque">${L.map((b,n)=>`<div class="sl${n?'':' on'}"><div class="cv">${cover(b)}</div><div><span class="tag">${b.g} · destaque</span><h2>${esc(b.t)}</h2><p class="muted">${esc(b.a)}</p><p>${esc(b.d)}</p><button class="p" data-a="book" data-i="${b.id}">Ver obra</button></div></div>`).join('')}<button class="pv" data-a="slide" data-i="-1" aria-label="Destaque anterior">‹</button><button class="nx" data-a="slide" data-i="1" aria-label="Próximo destaque">›</button><div class="dots">${L.map((b,n)=>`<button data-a="goto" data-i="${n}" class="${n?'':'on'}" aria-label="Destaque ${n+1}"></button>`).join('')}</div></section>`}
 function irSlide(n){const s=document.querySelectorAll('.car .sl'),d=document.querySelectorAll('.car .dots button');if(!s.length)return;cs=(n+s.length)%s.length;s.forEach((e,k)=>e.classList.toggle('on',k===cs));d.forEach((e,k)=>e.classList.toggle('on',k===cs))}
 function autoCar(){clearInterval(ct);if(document.querySelector('.car')&&!matchMedia('(prefers-reduced-motion:reduce)').matches)ct=setInterval(()=>irSlide(cs+1),5000)}
 
 /* Início: desenha a primeira tela ao abrir o site */
 R();
-
